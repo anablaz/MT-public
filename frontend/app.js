@@ -78,13 +78,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const tabs = document.querySelectorAll('.tab');
     const tabContents = document.querySelectorAll('.tab-content');
 
-    // Funkcija za posodobitev opcij obdobja glede na tab
     function updateObdobjeOptions(tabId) {
         const obdobjeSelect = document.getElementById('filter-obdobje');
         let options = '';
         
         if (tabId === 'pandemija') {
-            // Pandemija: 2020-2023
+            // 2020-2023
             options = `
                 <option value="all">Vse</option>
                 <option value="2020">2020</option>
@@ -93,7 +92,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <option value="2023">2023</option>
             `;
         } else {
-            // Cepljenja (zemljevid, kombinirano, timeline): 2023-2025
+            //2023-2025
             options = `
                 <option value="all">Vse</option>
                 <option value="2023">2023</option>
@@ -104,9 +103,7 @@ document.addEventListener('DOMContentLoaded', () => {
         obdobjeSelect.innerHTML = options;
     }
     
-    // Nastavi začetne opcije za pandemija tab
     updateObdobjeOptions('pandemija');
-
     tabs.forEach(tab => {
         tab.addEventListener('click', () => {
             const targetId = tab.dataset.tab;
@@ -119,10 +116,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
             
-            // Posodobi opcije obdobja glede na tab
             updateObdobjeOptions(targetId);
             
-            // Skrij filtre za timeline tab (ima svoj slider)
             const filtersSection = document.getElementById('filters-section');
             if (targetId === 'timeline') {
                 filtersSection.style.display = 'none';
@@ -133,7 +128,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const granulacijaGroup = document.getElementById('filter-granulacija').closest('.filter-group');
             granulacijaGroup.style.display = 'none';
             
-            // Osveži Leaflet zemljevid ko se tab prikaže
             if (targetId === 'zemljevid' && leafletMap) {
                 setTimeout(() => {
                     leafletMap.invalidateSize();
@@ -311,7 +305,7 @@ function renderKombiniranoChart() {
         const bolezen = d.Naziv || 'Neznano';
         const vrednost = d.st_cepljenj || d.St_cepljenj || 0;
         
-        // Odstrani črke a:, b:, c:, d:, e: iz začetka
+        //remove letters from data
         starost = starost.replace(/^[a-e]:\s*/i, '');
         
         if (starost && starost !== 'Neznano') {
@@ -339,27 +333,20 @@ function renderKombiniranoChart() {
 }
 
 function renderPresekChart() {
-    // Filtriraj samo oktober-december 2023 (presek podatkov)
     const startDate = new Date('2023-10-01');
     const endDate = new Date('2023-12-31');
-    
-    // Okužbe iz stats_weekly
     const okuzbePodatki = rawDataStatsWeekly.filter(d => {
         const date = new Date(d.date || d.week);
         return date >= startDate && date <= endDate;
     });
     
     console.log('PRESEK okuzbePodatki:', okuzbePodatki.length, okuzbePodatki.slice(0,2));
-    
-    // Cepljenja iz regije podatkov
     const cepljenjaPodatki = rawDataRegije.filter(d => {
         const date = new Date(d.Datum_cepljenja);
         return date >= startDate && date <= endDate;
     });
     
     console.log('PRESEK cepljenjaPodatki:', cepljenjaPodatki.length, cepljenjaPodatki.slice(0,2));
-    
-    // Agregiraj okužbe po tednih
     const okuzbePoTednih = {};
     okuzbePodatki.forEach(d => {
         const week = d.date;
@@ -370,11 +357,9 @@ function renderPresekChart() {
         okuzbePoTednih[week] += (d.confirmed || 0);
     });
     
-    // Agregiraj cepljenja po tednih
     const cepljenjaPoTednih = {};
     cepljenjaPodatki.forEach(d => {
         const datum = new Date(d.Datum_cepljenja);
-        // Zaokroži na začetek tedna (ponedeljek)
         const day = datum.getDay();
         const diff = datum.getDate() - day + (day === 0 ? -6 : 1);
         const monday = new Date(datum.setDate(diff));
@@ -386,9 +371,7 @@ function renderPresekChart() {
         cepljenjaPoTednih[week] += (d.St_cepljenj || 0);
     });
     
-    // Združi podatke
     const allWeeks = [...new Set([...Object.keys(okuzbePoTednih), ...Object.keys(cepljenjaPoTednih)])].sort();
-    
     const combined = allWeeks.map(week => ({
         week,
         okuzbe: okuzbePoTednih[week] || 0,
@@ -428,25 +411,24 @@ function drawPresekChart(selector, data) {
     const chart = svg.append('g')
         .attr('transform', `translate(${margin.left},${margin.top})`);
     
-    // X skala (tedni)
+    // x os
     const x = d3.scaleBand()
         .domain(data.map(d => d.week))
         .range([0, width])
         .padding(0.2);
     
-    // Y skala za okužbe (leva os)
+    // y os okuzbe
     const yOkuzbe = d3.scaleLinear()
         .domain([0, d3.max(data, d => d.okuzbe) * 1.1])
         .nice()
         .range([height, 0]);
     
-    // Y skala za cepljenja (desna os)
+    // y os cepljenja
     const yCepljenja = d3.scaleLinear()
         .domain([0, d3.max(data, d => d.cepljenja) * 1.1])
         .nice()
         .range([height, 0]);
     
-    // Grid
     chart.append('g')
         .attr('class', 'grid')
         .call(d3.axisLeft(yOkuzbe).tickSize(-width).tickFormat(''))
@@ -456,7 +438,6 @@ function drawPresekChart(selector, data) {
     
     chart.selectAll('.grid .domain').remove();
     
-    // X os
     chart.append('g')
         .attr('transform', `translate(0, ${height})`)
         .call(d3.axisBottom(x).tickFormat(d => {
@@ -468,7 +449,6 @@ function drawPresekChart(selector, data) {
         .style('text-anchor', 'end')
         .attr('fill', '#94a3b8');
     
-    // Leva Y os (okužbe)
     chart.append('g')
         .call(d3.axisLeft(yOkuzbe).ticks(6).tickFormat(d => d.toLocaleString('sl-SI')))
         .selectAll('text')
@@ -483,7 +463,6 @@ function drawPresekChart(selector, data) {
         .attr('font-size', '12px')
         .text('Okužbe');
     
-    // Desna Y os (cepljenja)
     chart.append('g')
         .attr('transform', `translate(${width}, 0)`)
         .call(d3.axisRight(yCepljenja).ticks(6).tickFormat(d => d.toLocaleString('sl-SI')))
@@ -501,7 +480,6 @@ function drawPresekChart(selector, data) {
     
     const tooltip = createTooltip();
     
-    // Črtni graf za okužbe
     const lineOkuzbe = d3.line()
         .x(d => x(d.week) + x.bandwidth() / 2)
         .y(d => yOkuzbe(d.okuzbe))
@@ -514,7 +492,6 @@ function drawPresekChart(selector, data) {
         .attr('stroke-width', 3)
         .attr('d', lineOkuzbe);
     
-    // Pike za okužbe
     chart.selectAll('.dot-okuzbe')
         .data(data)
         .enter()
@@ -539,7 +516,6 @@ function drawPresekChart(selector, data) {
             tooltip.classList.remove('visible');
         });
     
-    // Stolpci za cepljenja
     chart.selectAll('.bar-cepljenja')
         .data(data)
         .enter()
@@ -566,7 +542,6 @@ function drawPresekChart(selector, data) {
             tooltip.classList.remove('visible');
         });
     
-    // Legenda
     const legendContainer = document.getElementById('legend-presek');
     if (legendContainer) {
         legendContainer.innerHTML = `
@@ -583,10 +558,8 @@ function drawPresekChart(selector, data) {
 }
 
 function renderTimelineChart() {
-    // Najprej procesiraj vse podatke za določitev obsega
     const allData = rawDataRegije.filter(d => d.Datum_cepljenja);
     
-    // Zberi vse unikatne mesece
     const allMonths = new Set();
     allData.forEach(d => {
         const datum = d.Datum_cepljenja;
@@ -597,14 +570,8 @@ function renderTimelineChart() {
     });
     
     const sortedMonths = Array.from(allMonths).sort();
-    
-    // Shrani globalno
     window.timelineMonths = sortedMonths;
-    
-    // Inicializiraj dropdowne
     initTimelineDropdowns(sortedMonths);
-    
-    // Nariši graf z vsemi podatki
     updateTimelineChart();
 }
 
@@ -623,7 +590,6 @@ function initTimelineDropdowns(months) {
         return `${month} ${parts[0]}`;
     }
     
-    // Generiraj opcije
     let options = '';
     months.forEach(m => {
         options += `<option value="${m}">${formatMonth(m)}</option>`;
@@ -631,12 +597,9 @@ function initTimelineDropdowns(months) {
     
     odSelect.innerHTML = options;
     doSelect.innerHTML = options;
-    
-    // Nastavi privzete vrednosti (prvi in zadnji mesec)
     odSelect.value = months[0];
     doSelect.value = months[months.length - 1];
     
-    // Event listenerji
     odSelect.addEventListener('change', updateTimelineChart);
     doSelect.addEventListener('change', updateTimelineChart);
     granSelect.addEventListener('change', updateTimelineChart);
@@ -653,7 +616,6 @@ function updateTimelineChart() {
     const doValue = doSelect.value;
     const granulacija = granSelect ? granSelect.value : 'month';
     
-    // Filtriraj podatke po izbranem obdobju
     const filtered = rawDataRegije.filter(d => {
         const datum = d.Datum_cepljenja;
         if (!datum) return false;
@@ -661,7 +623,6 @@ function updateTimelineChart() {
         return month >= odValue && month <= doValue;
     });
     
-    // Agregiraj po granulaciji
     const aggregated = {};
     filtered.forEach(d => {
         const datum = d.Datum_cepljenja;
@@ -673,7 +634,6 @@ function updateTimelineChart() {
         } else if (granulacija === 'month') {
             key = datum.substring(0, 7); // YYYY-MM
         } else if (granulacija === 'week') {
-            // Izračunaj teden v letu
             const date = new Date(datum);
             const startOfYear = new Date(date.getFullYear(), 0, 1);
             const weekNum = Math.ceil(((date - startOfYear) / 86400000 + startOfYear.getDay() + 1) / 7);
@@ -909,7 +869,6 @@ function drawStackedBarChart(selector, data) {
         .attr('y', d => y(d.gripa + d.covid))
         .attr('height', d => height - y(d.covid));
 
-    // Dodaj oznake za seštevek nad vsakim stolpcem
     chart.selectAll('.total-label')
         .data(data)
         .enter()
@@ -995,7 +954,7 @@ function drawLineChart(selector, data) {
         .attr('class', 'axis axis-x')
         .attr('transform', `translate(0, ${height})`)
         .call(d3.axisBottom(x).tickValues(
-            // Če je več kot 30 točk, prikaži samo vsako 15. (1. in 15. v mesecu)
+            //if we have more than 30 data points, we only show 1st and 15th of the month
             data.length > 30 
                 ? data.filter((d, i) => {
                     const day = parseInt(d.datum.split('-')[2] || d.datum.split('.')[0]);
@@ -1288,16 +1247,13 @@ function renderZemljevidChart() {
     const mapContainer = document.getElementById('leaflet-map');
     if (!mapContainer) return;
     
-    // Če zemljevid že obstaja, ga odstrani
     if (leafletMap) {
         leafletMap.remove();
         leafletMap = null;
     }
-    
-    // Počisti container
     mapContainer.innerHTML = '';
     
-    // Ustvari Leaflet zemljevid s središčem na Sloveniji
+    // create
     leafletMap = L.map('leaflet-map', {
         center: [46.15, 14.99],
         zoom: 8,
@@ -1305,17 +1261,14 @@ function renderZemljevidChart() {
         maxZoom: 12
     });
     
-    // Dodaj tile layer (OpenStreetMap - zanesljivejši)
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(leafletMap);
     
-    // Počakaj da se kontejner naloži in osveži velikost
     setTimeout(() => {
         leafletMap.invalidateSize();
     }, 100);
     
-    // Naloži GeoJSON podatke
     fetch('SR.geojson')
         .then(response => {
             if (!response.ok) throw new Error('GeoJSON not found');
@@ -1324,7 +1277,6 @@ function renderZemljevidChart() {
         .then(geojson => {
             console.log('GeoJSON loaded:', geojson.features.length, 'features');
             
-            // Agregiraj podatke o cepljenjih
             const filtered = filterByObdobje(rawDataRegije).filter(d => d.Statisticna_regija);
             
             const aggregated = {};
@@ -1347,18 +1299,15 @@ function renderZemljevidChart() {
             const maxValue = Math.max(...values, 1);
             const minValue = Math.min(...values, 0);
             
-            // Funkcija za barvo glede na vrednost
             function getColor(value) {
                 if (!value || value === 0) return '#3b82f6';
                 const ratio = (value - minValue) / (maxValue - minValue);
-                // Gradient od temno modre do svetlo modre
                 const r = Math.round(30 + ratio * (147 - 30));
                 const g = Math.round(58 + ratio * (197 - 58));
                 const b = Math.round(95 + ratio * (253 - 95));
                 return `rgb(${r}, ${g}, ${b})`;
             }
             
-            // Stil za vsako regijo
             function style(feature) {
                 const name = feature.properties.SR_UIME;
                 const data = aggregated[name];
@@ -1372,7 +1321,6 @@ function renderZemljevidChart() {
                 };
             }
             
-            // Interaktivnost
             function highlightFeature(e) {
                 const layer = e.target;
                 layer.setStyle({
@@ -1405,16 +1353,13 @@ function renderZemljevidChart() {
                 });
             }
             
-            // Dodaj GeoJSON layer
             geojsonLayer = L.geoJSON(geojson, {
                 style: style,
                 onEachFeature: onEachFeature
             }).addTo(leafletMap);
             
-            // Prilagodi pogled na Slovenijo
             leafletMap.fitBounds(geojsonLayer.getBounds());
             
-            // Legenda
             const legendContainer = document.getElementById('map-legend');
             if (legendContainer) {
                 legendContainer.innerHTML = `
